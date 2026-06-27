@@ -1,0 +1,395 @@
+<main class="page-shell">
+  <section class="intro-band">
+    <div>
+      <p class="eyebrow">ContextCRBench</p>
+      <h1>Executar e acompanhar revisoes com LLM</h1>
+    </div>
+    <div class="status-strip">
+      <span>Backend: Spring Boot</span>
+      <span>Modelo: {{ request().modelName }}</span>
+    </div>
+  </section>
+
+  <section class="workspace-grid">
+    <form class="surface-panel" (ngSubmit)="runExperiment()">
+      <div class="section-heading">
+        <h2>Novo experimento</h2>
+        <p>Voce pode alternar entre Ollama local, Qwen online e ChatGPT online sem mudar a logica do experimento.</p>
+      </div>
+
+      <label>
+        Task
+        <select
+          [ngModel]="request().task"
+          name="task"
+          (ngModelChange)="updateRequest('task', +$event)"
+        >
+          <option [value]="1">Task 1 (is_merged)</option>
+          <option [value]="2">Task 2 (comment_lines)</option>
+          <option [value]="3">Task 3 (review_comment)</option>
+        </select>
+      </label>
+
+      <label>
+        Estrategia de contexto
+        <select
+          [ngModel]="request().contextType"
+          name="contextType"
+          (ngModelChange)="updateRequest('contextType', +$event)"
+        >
+          <option [value]="1">1 - base</option>
+          <option [value]="2">2 - base + issue</option>
+          <option [value]="3">3 - base + PR</option>
+          <option [value]="4">4 - base + issue + PR</option>
+          <option [value]="5">5 - base + snippet before</option>
+          <option [value]="6">6 - base + snippet after</option>
+          <option [value]="7">7 - base + snippets</option>
+          <option [value]="8">8 - contexto completo</option>
+        </select>
+      </label>
+
+      <label>
+        Condicao experimental estatica
+        <select
+          [ngModel]="request().repoContextMode || ''"
+          name="repoContextMode"
+          (ngModelChange)="updateRequest('repoContextMode', $event)"
+        >
+          <option value="">Static-C{{ request().contextType }} - baseline original</option>
+          <option value="STATIC">
+            Static-C{{ request().contextType }}+Repo - contexto de repositorio concatenado
+          </option>
+        </select>
+      </label>
+
+      <label>
+        Provedor do modelo
+        <select
+          [ngModel]="request().provider"
+          name="provider"
+          (ngModelChange)="updateProvider($event)"
+        >
+          <option value="ollama">Ollama local</option>
+          <option value="dashscope">Qwen Cloud / DashScope</option>
+          <option value="openai">ChatGPT / OpenAI</option>
+        </select>
+      </label>
+
+      <label>
+        Modelo
+        <input
+          [ngModel]="request().modelName"
+          name="modelName"
+          (ngModelChange)="updateRequest('modelName', $event)"
+        />
+      </label>
+
+      <label>
+        Chave do modelo
+        <input
+          [ngModel]="request().modelKey"
+          name="modelKey"
+          (ngModelChange)="updateRequest('modelKey', $event)"
+        />
+      </label>
+
+      <label class="wide-field">
+        Pasta final_json
+        <textarea
+          rows="3"
+          [ngModel]="request().finalJsonDir"
+          name="finalJsonDir"
+          (ngModelChange)="updateRequest('finalJsonDir', $event)"
+        ></textarea>
+      </label>
+
+      <div class="inline-fields">
+        <label>
+          Limite
+          <input
+            type="number"
+            min="1"
+            [ngModel]="request().limit"
+            name="limit"
+            (ngModelChange)="updateRequest('limit', +$event)"
+          />
+        </label>
+
+        <label>
+          Temperatura
+          <input
+            type="number"
+            step="0.1"
+            [ngModel]="request().temperature"
+            name="temperature"
+            (ngModelChange)="updateRequest('temperature', +$event)"
+          />
+        </label>
+
+        <label>
+          Num ctx
+          <input
+            type="number"
+            min="0"
+            [ngModel]="request().numCtx"
+            name="numCtx"
+            (ngModelChange)="updateRequest('numCtx', +$event)"
+          />
+        </label>
+      </div>
+
+      <label>
+        Dataset
+        <input
+          [ngModel]="request().datasetName"
+          name="datasetName"
+          (ngModelChange)="updateRequest('datasetName', $event)"
+        />
+      </label>
+
+      <button type="submit" [disabled]="running()">
+        {{ running() ? 'Executando...' : 'Start experimento' }}
+      </button>
+    </form>
+
+    <section class="surface-panel">
+      <div class="section-heading">
+        <h2>{{ summaryTitle() }}</h2>
+        <p>{{ summaryDescription() }}</p>
+      </div>
+
+      <div class="info-box">
+        <div>
+          <span class="info-label">Run ID atual</span>
+          <strong class="code-value">{{ displayedRunId() || 'sem filtro de execucao' }}</strong>
+        </div>
+        <button
+          type="button"
+          class="secondary"
+          (click)="clearRunIdFilter()"
+          [disabled]="!runIdFilter()"
+        >
+          Limpar filtro
+        </button>
+      </div>
+
+      <label>
+        Filtrar por run_id
+        <input
+          [ngModel]="runIdFilter()"
+          (ngModelChange)="updateRunIdFilter($event)"
+          placeholder="UUID da execucao"
+        />
+      </label>
+
+      <section class="surface-panel" *ngIf="progress() as currentProgress">
+        <div class="progress-header">
+          <h3>Progresso da execucao</h3>
+          <span class="badge badge-primary">{{ currentProgress.status }}</span>
+        </div>
+        <div class="progress-track">
+          <div class="progress-fill" [style.width.%]="progressPercent()"></div>
+        </div>
+        <div class="progress-meta">
+          <div>
+            <strong>{{ currentProgress.processedItems }}/{{ currentProgress.totalItems }}</strong
+            ><span>itens concluidos</span>
+          </div>
+          <div>
+            <strong>{{ currentProgress.currentDatasetItemId || '-' }}</strong
+            ><span>item atual</span>
+          </div>
+          <div>
+            <strong>{{ formatSeconds(currentProgress.elapsedSeconds) }}</strong
+            ><span>tempo decorrido</span>
+          </div>
+          <div>
+            <strong>{{ formatSeconds(currentProgress.estimatedRemainingSeconds) }}</strong
+            ><span>estimativa restante</span>
+          </div>
+        </div>
+        <p class="progress-step">{{ currentProgress.currentStep }}</p>
+      </section>
+
+      <div class="metric-grid" *ngIf="isTaskOne(); else nonTaskOneSummary">
+        <div class="metric-card">
+          <strong>{{ taskOneMetrics().total }}</strong
+          ><span>validos</span>
+        </div>
+        <div class="metric-card">
+          <strong>{{ taskOneMetrics().tp }}</strong
+          ><span>tp</span>
+        </div>
+        <div class="metric-card">
+          <strong>{{ taskOneMetrics().fp }}</strong
+          ><span>fp</span>
+        </div>
+        <div class="metric-card">
+          <strong>{{ taskOneMetrics().tn }}</strong
+          ><span>tn</span>
+        </div>
+        <div class="metric-card">
+          <strong>{{ taskOneMetrics().fn }}</strong
+          ><span>fn</span>
+        </div>
+        <div class="metric-card">
+          <strong>{{ formatPercent(taskOneMetrics().accuracy) }}%</strong><span>accuracy</span>
+        </div>
+        <div class="metric-card">
+          <strong>{{ formatPercent(taskOneMetrics().precision) }}%</strong><span>precision</span>
+        </div>
+        <div class="metric-card">
+          <strong>{{ formatPercent(taskOneMetrics().recall) }}%</strong><span>recall</span>
+        </div>
+        <div class="metric-card">
+          <strong>{{ formatPercent(taskOneMetrics().f1) }}%</strong><span>f1</span>
+        </div>
+      </div>
+
+      <div class="surface-panel" style="margin-top: 16px" *ngIf="isTaskOne()">
+        <h3>Legenda dos indicadores</h3>
+        <ul>
+          <li><strong>validos:</strong> quantidade de resultados usados no calculo.</li>
+          <li><strong>tp:</strong> o modelo previu true e o ground truth tambem era true.</li>
+          <li><strong>fp:</strong> o modelo previu true, mas o ground truth era false.</li>
+          <li><strong>tn:</strong> o modelo previu false e o ground truth tambem era false.</li>
+          <li><strong>fn:</strong> o modelo previu false, mas o ground truth era true.</li>
+          <li><strong>accuracy:</strong> percentual total de acertos.</li>
+          <li>
+            <strong>precision:</strong> entre os positivos previstos, quantos estavam corretos.
+          </li>
+          <li><strong>recall:</strong> entre os positivos reais, quantos o modelo encontrou.</li>
+          <li><strong>f1:</strong> equilibrio entre precision e recall.</li>
+        </ul>
+      </div>
+
+      <ng-template #nonTaskOneSummary>
+        <div class="surface-panel" style="margin-top: 16px">
+          <h3>Resumo rapido</h3>
+          <div class="metric-grid" *ngIf="hasMetrics(); else classicSummaryFallback">
+            <ng-container *ngIf="request().task === 2">
+              <div class="metric-card"><strong>{{ metrics()?.totalItems ?? 0 }}</strong><span>itens</span></div>
+              <div class="metric-card"><strong>{{ metrics()?.parsedItems ?? 0 }}</strong><span>validos</span></div>
+              <div class="metric-card"><strong>{{ metrics()?.invalidItems ?? 0 }}</strong><span>invalidos</span></div>
+              <div class="metric-card"><strong>{{ formatMetricPercent(metrics()?.top1Accuracy) }}</strong><span>top-1</span></div>
+              <div class="metric-card"><strong>{{ formatMetricPercent(metrics()?.top3Accuracy) }}</strong><span>top-3</span></div>
+              <div class="metric-card"><strong>{{ formatMetricPercent(metrics()?.top5Accuracy) }}</strong><span>top-5</span></div>
+              <div class="metric-card"><strong>{{ formatMetricPercent(metrics()?.top10Accuracy) }}</strong><span>top-10</span></div>
+              <div class="metric-card"><strong>{{ formatMetricPercent(metrics()?.mrr) }}</strong><span>mrr</span></div>
+              <div class="metric-card"><strong>{{ formatMetricPercent(metrics()?.exactMatch) }}</strong><span>exact match</span></div>
+              <div class="metric-card"><strong>{{ formatSeconds(metrics()?.avgLatency) }}</strong><span>latencia media</span></div>
+            </ng-container>
+            <ng-container *ngIf="request().task === 3">
+              <div class="metric-card"><strong>{{ metrics()?.totalItems ?? 0 }}</strong><span>itens</span></div>
+              <div class="metric-card"><strong>{{ metrics()?.parsedItems ?? 0 }}</strong><span>validos</span></div>
+              <div class="metric-card"><strong>{{ metrics()?.invalidItems ?? 0 }}</strong><span>invalidos</span></div>
+              <div class="metric-card"><strong>{{ formatMetricPercent(metrics()?.avgBleu) }}</strong><span>bleu</span></div>
+              <div class="metric-card"><strong>{{ formatMetricPercent(metrics()?.avgRouge1) }}</strong><span>rouge-1</span></div>
+              <div class="metric-card"><strong>{{ formatMetricPercent(metrics()?.avgRouge2) }}</strong><span>rouge-2</span></div>
+              <div class="metric-card"><strong>{{ formatMetricPercent(metrics()?.avgRougeL) }}</strong><span>rouge-l</span></div>
+              <div class="metric-card"><strong>{{ formatMetricPercent(metrics()?.avgEditSimilarity) }}</strong><span>edit sim.</span></div>
+              <div class="metric-card"><strong>{{ formatSeconds(metrics()?.avgLatency) }}</strong><span>latencia media</span></div>
+            </ng-container>
+          </div>
+          <ng-template #classicSummaryFallback>
+            <p>Os resultados detalhados da Task {{ request().task }} aparecem na tabela abaixo e no dashboard de metricas.</p>
+            <p><strong>Registros carregados:</strong> {{ results().length }}</p>
+            <p><strong>Run atual:</strong> <span class="code-value">{{ displayedRunId() || '-' }}</span></p>
+          </ng-template>
+        </div>
+      </ng-template>
+
+      <div class="reload-row">
+        <label>
+          Itens na tela
+          <input
+            type="number"
+            min="1"
+            [ngModel]="resultLimit()"
+            (ngModelChange)="resultLimit.set(+$event)"
+          />
+        </label>
+        <button
+          type="button"
+          class="secondary"
+          (click)="loadResults()"
+          [disabled]="loadingResults()"
+        >
+          {{ loadingResults() ? 'Carregando...' : 'Atualizar resultados' }}
+        </button>
+      </div>
+
+      <p class="banner banner-success" *ngIf="asyncRunResponse()">
+        Execucao iniciada para {{ asyncRunResponse()?.datasetName }}. Run ID:
+        <span class="code-value">{{ asyncRunResponse()?.runId }}</span>
+      </p>
+      <p class="banner banner-danger" *ngIf="error()">{{ error() }}</p>
+    </section>
+  </section>
+
+  <section class="results-band">
+    <div class="section-heading results-heading">
+      <div>
+        <h2>Resultados salvos</h2>
+        <p>Predicao, ground truth, latencia e resposta completa por item.</p>
+      </div>
+      <span>{{ results().length }} registros</span>
+    </div>
+
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>Run ID</th>
+            <th>Item</th>
+            <th>Task</th>
+            <th>Contexto</th>
+            <th>Predito</th>
+            <th>Ground truth</th>
+            <th>Latencia</th>
+            <th>Modelo</th>
+            <th>Criado em</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngFor="let item of results()">
+            <td class="code-value cell-run-id">{{ item.runId || '-' }}</td>
+            <td>{{ item.datasetItemId }}</td>
+            <td>{{ item.task }}</td>
+            <td>{{ item.contextType }}</td>
+            <td class="cell-text">
+              <span
+                *ngIf="usesBooleanBadge(item); else textPredictionClassic"
+                class="badge"
+                [class.badge-success]="item.predictedIsMerged === 'true'"
+                [class.badge-danger]="item.predictedIsMerged === 'false'"
+              >
+                {{ predictionLabel(item) }}
+              </span>
+              <ng-template #textPredictionClassic>
+                <div class="table-preview" [title]="predictionLabel(item)">{{ tablePreview(predictionLabel(item)) }}</div>
+              </ng-template>
+            </td>
+            <td class="cell-text">
+              <div class="table-preview" [title]="groundTruthLabel(item)">{{ tablePreview(groundTruthLabel(item)) }}</div>
+            </td>
+            <td>{{ item.latencySeconds }}s</td>
+            <td>{{ item.modelKey }}</td>
+            <td>{{ item.createdAt | date: 'short' }}</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="details-list">
+      <details *ngFor="let item of results()">
+        <summary>
+          Run {{ item.runId || '-' }} - item {{ item.datasetItemId }} - resposta completa
+        </summary>
+        <p><strong>Predicao resumida:</strong> {{ predictionLabel(item) }}</p>
+        <p><strong>Ground truth resumido:</strong> {{ groundTruthLabel(item) }}</p>
+        <pre>{{ item.responseText }}</pre>
+      </details>
+    </div>
+  </section>
+</main>

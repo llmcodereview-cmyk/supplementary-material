@@ -1,0 +1,135 @@
+<main class="page-shell">
+  <section class="intro-band gradient-bg">
+    <div>
+      <p class="eyebrow">Dissertacao de Mestrado</p>
+      <h1>Dashboard de metricas por tarefa</h1>
+      <p class="intro-copy">
+        Separa os graficos do modo estatico e do modo agentic, mantendo as metricas principais do artigo por task.
+      </p>
+    </div>
+    <div class="status-strip dashboard-filters">
+      <label>
+        Task
+        <select [ngModel]="taskFilter()" (ngModelChange)="updateTask(+$event)">
+          <option [value]="1">Task 1 - merge decision</option>
+          <option [value]="2">Task 2 - line localization</option>
+          <option [value]="3">Task 3 - comment generation</option>
+        </select>
+      </label>
+      <label>
+        Run ID
+        <input [ngModel]="runIdFilter()" (ngModelChange)="runIdFilter.set($event)" placeholder="opcional" />
+      </label>
+      <button class="primary-gradient" (click)="loadData()" [disabled]="loading()">
+        Recalcular metricas
+      </button>
+      <span>{{ metricsList().length }} grupos</span>
+    </div>
+  </section>
+
+  <div class="banner banner-danger" *ngIf="error()" style="margin: 24px clamp(18px, 4vw, 56px);">
+    {{ error() }}
+  </div>
+
+  <section class="dashboard-grid">
+    <div class="surface-panel col-span-full">
+      <div class="card-header">
+        <h3>{{ primaryMetric().label }} por contexto</h3>
+        <p>{{ primaryMetric().description }}</p>
+      </div>
+      <div class="chart-container large-chart">
+        <canvas baseChart [data]="overallPrimaryChartData()" [options]="overallPrimaryChartOptions()" [type]="'bar'"></canvas>
+      </div>
+    </div>
+
+    <div class="surface-panel">
+      <div class="card-header">
+        <h3>Comparativo C8</h3>
+        <p>Visao concentrada da condicao com contexto completo.</p>
+      </div>
+      <div class="chart-container medium-chart">
+        <canvas baseChart [data]="comparisonChartData()" [options]="radarChartOptions" [type]="'radar'"></canvas>
+      </div>
+    </div>
+
+    <div class="surface-panel">
+      <div class="card-header">
+        <h3>Latencia global</h3>
+        <p>Trade-off de custo entre condicoes experimentais.</p>
+      </div>
+      <div class="chart-container medium-chart">
+        <canvas baseChart [data]="overallLatencyChartData()" [options]="overallLatencyChartOptions" [type]="'line'"></canvas>
+      </div>
+    </div>
+
+    <div class="surface-panel col-span-full">
+      <div class="card-header">
+        <h3>Graficos do modo estatico</h3>
+        <p>Separacao das condicoes Static-C e Static-C+Repo.</p>
+      </div>
+      <div class="chart-panel-grid">
+        <div class="chart-panel" *ngFor="let panel of staticPanels()">
+          <div class="chart-panel-header">
+            <h4>{{ panel.title }}</h4>
+            <p>{{ panel.subtitle }}</p>
+          </div>
+          <div class="chart-container small-chart">
+            <canvas baseChart [data]="panel.data" [options]="panel.options" [type]="'line'"></canvas>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="surface-panel col-span-full">
+      <div class="card-header">
+        <h3>Graficos do modo agentic</h3>
+        <p>Serie isolada do Agent-C+Repo para leitura limpa da evolucao por contexto.</p>
+      </div>
+      <div class="chart-panel-grid">
+        <div class="chart-panel" *ngFor="let panel of agenticPanels()">
+          <div class="chart-panel-header">
+            <h4>{{ panel.title }}</h4>
+            <p>{{ panel.subtitle }}</p>
+          </div>
+          <div class="chart-container small-chart">
+            <canvas baseChart [data]="panel.data" [options]="panel.options" [type]="'line'"></canvas>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="surface-panel col-span-full">
+      <div class="card-header">
+        <h3>Tabela de metricas</h3>
+        <p>Valores em percentual, exceto latencia.</p>
+      </div>
+
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Condicao</th>
+              <th>Ctx</th>
+              <th>Total</th>
+              <th>Parsed</th>
+              <th>Invalid</th>
+              <th *ngFor="let label of tableMetricLabels()">{{ label }}</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr *ngFor="let metric of metricsList()">
+              <td>{{ backendLabel(metric.backend) }}</td>
+              <td>C{{ metric.contextType }}</td>
+              <td>{{ metric.totalItems }}</td>
+              <td>{{ metric.parsedItems }}</td>
+              <td>{{ metric.invalidItems }}</td>
+              <td *ngFor="let value of metricSet(metric); let i = index">
+                {{ formatValue(value, metricViews()[i].percent) }}
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+</main>

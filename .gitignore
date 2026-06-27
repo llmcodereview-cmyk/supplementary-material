@@ -1,0 +1,69 @@
+# Dependencies
+node_modules/
+.pnpm-store/
+
+# Java / Maven build output
+target/
+*.class
+
+# Angular / frontend build output
+dist/
+out-tsc/
+.angular/
+.tmp/
+tmp/
+
+# Test and coverage output
+coverage/
+.nyc_output/
+__screenshots__/
+
+# Local environment and secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+*.crt
+*.cer
+*.jks
+*.keystore
+secrets/
+credentials/
+
+# Logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# IDEs and editors
+.idea/
+.vscode/*
+!.vscode/settings.json
+!.vscode/tasks.json
+!.vscode/launch.json
+!.vscode/extensions.json
+.history/
+*.sublime-workspace
+*.launch
+.project
+.classpath
+.settings/
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Local runtime files
+connect.lock
+libpeerconnection.log
+testem.log
+typings/
+
+# External dataset files
+experiment_run_results_anonymized.csv
+experiment_tool_call_traces_anonymized.csv

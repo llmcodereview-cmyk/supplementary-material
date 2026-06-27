@@ -1,0 +1,72 @@
+/* Navbar specific styles (rest moved to global src/styles.css) */
+.top-nav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 clamp(18px, 4vw, 56px);
+  height: 64px;
+  background: var(--color-bg-surface-glass);
+  backdrop-filter: blur(12px);
+  border-bottom: 1px solid var(--color-border);
+  position: sticky;
+  top: 0;
+  z-index: 100;
+  box-shadow: var(--shadow-sm);
+}
+
+.nav-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-weight: 800;
+  font-size: 1.1rem;
+  color: var(--color-text-main);
+  letter-spacing: -0.02em;
+}
+
+.nav-brand svg {
+  color: var(--color-primary);
+}
+
+.nav-links {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.nav-link {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 16px;
+  border-radius: var(--radius-md);
+  text-decoration: none;
+  color: var(--color-text-muted);
+  font-weight: 600;
+  font-size: 0.92rem;
+  transition: all 0.2s ease;
+}
+
+.nav-link:hover {
+  background: var(--color-bg-body);
+  color: var(--color-text-main);
+}
+
+.nav-link.active {
+  background: rgba(79, 70, 229, 0.1);
+  color: var(--color-primary);
+}
+
+.agentic-link.active {
+  background: var(--color-primary-gradient);
+  color: white;
+  box-shadow: var(--shadow-glow);
+}
+
+.agentic-link.active svg {
+  color: white;
+}
+
+.router-wrapper {
+  flex: 1;
+}

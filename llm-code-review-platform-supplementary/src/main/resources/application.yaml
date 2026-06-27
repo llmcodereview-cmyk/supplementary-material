@@ -1,0 +1,33 @@
+spring:
+  application:
+    name: llm-code-review-platform
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/llm_code_review}
+    username: ${DB_USERNAME:postgres}
+    password: ${DB_PASSWORD:postgres}
+  jpa:
+    hibernate:
+      ddl-auto: update
+    properties:
+      hibernate:
+        format_sql: true
+
+llm:
+  ollama:
+    base-url: ${OLLAMA_BASE_URL:http://127.0.0.1:11434}
+    timeout-seconds: ${OLLAMA_TIMEOUT_SECONDS:600}
+    max-retries: ${OLLAMA_MAX_RETRIES:1}
+  dashscope:
+    base-url: ${DASHSCOPE_BASE_URL:https://dashscope-intl.aliyuncs.com/compatible-mode/v1}
+    api-key: ${DASHSCOPE_API_KEY:}
+    timeout-seconds: ${DASHSCOPE_TIMEOUT_SECONDS:600}
+    max-retries: ${DASHSCOPE_MAX_RETRIES:1}
+  openai:
+    base-url: ${OPENAI_BASE_URL:https://api.openai.com/v1}
+    api-key: ${OPENAI_API_KEY:}
+    timeout-seconds: ${OPENAI_TIMEOUT_SECONDS:600}
+    max-retries: ${OPENAI_MAX_RETRIES:1}
+
+experiment:
+  repo-contexts:
+    dir: "${REPO_CONTEXTS_DIR:./repo_contexts}"
